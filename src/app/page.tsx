@@ -1,69 +1,60 @@
-import Image from "next/image";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
+import { Hero } from "@/components/landing/hero";
+import { ToolMarquee } from "@/components/landing/tool-marquee";
+import { FeatureGrid } from "@/components/landing/feature-grid";
+import { HowItWorks } from "@/components/landing/how-it-works";
+import { IntegrationSection } from "@/components/landing/integration-section";
+import { Faq } from "@/components/landing/faq";
+import { FinalCta } from "@/components/landing/final-cta";
+import { PricingCards } from "@/components/pricing/pricing-cards";
+import { SectionHeading } from "@/components/landing/section-heading";
+import { SplitHoverLabel } from "@/components/site/split-link";
+import { PageReadySignal } from "@/components/site/page-ready-signal";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <>
+      <Hero />
+      <ToolMarquee />
+      <FeatureGrid />
+      <HowItWorks />
+      <IntegrationSection />
+
+      <section className="section-pad border-t border-[#ddd5c6]/70 bg-[#fffdf8]/40">
+        <div className="shell">
+          <SectionHeading
+            eyebrow="Simple pricing"
+            title={
+              <>
+                Start free.{" "}
+                <span className="relative inline-block">
+                  <span className="absolute inset-x-0 bottom-1 h-3 -rotate-1 rounded-full bg-[#d9f36b]" />
+                  <span className="relative">Grow when it works.</span>
+                </span>
+              </>
+            }
+            description="Every workspace starts with 100 emails a day. Upgrade anytime when your outreach scales."
+            align="center"
+          />
+          <div className="mt-10">
+            <PricingCards compact />
+          </div>
+
+          <div data-reveal className="mt-8 text-center">
+            <Link
+              href="/pricing"
+              className="split-hover-link inline-flex items-center gap-1.5 text-sm font-bold text-[#1d1b16] underline decoration-[#ff5c35] decoration-2 underline-offset-4"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              <SplitHoverLabel text="Compare every plan in detail" /> <ArrowUpRight className="size-4" />
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </section>
+
+      <Faq />
+      <FinalCta />
+      <PageReadySignal />
+    </>
   );
 }

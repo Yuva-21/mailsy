@@ -1,0 +1,88 @@
+{
+  "name": "Mailsy — Webhook sender",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mailsy-send",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "f8d1b1c2-6f1a-4f5e-9a7d-1c5e3b2a9d10",
+      "name": "Mailsy Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "6a3f4e2d-7b1c-4d8e-9f0a-2b5c6d7e8f90"
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $input.first().json.body ?? $input.first().json;\nconst recipients = Array.isArray(payload.recipients) ? payload.recipients : [];\nconst campaign = payload.campaign || {};\nconst sender = payload.sender || {};\n\nfunction render(template, vars) {\n  return String(template || \"\").replace(/\\{\\{\\s*([\\w.-]+)\\s*\\}\\}/g, (_, key) => {\n    const value = vars[key] ?? vars[key.toLowerCase()];\n    if (value !== undefined && value !== null && String(value).trim() !== \"\") {\n      return String(value);\n    }\n    if ([\"name\", \"firstname\"].includes(key.toLowerCase())) return \"there\";\n    if ([\"company\", \"institute\"].includes(key.toLowerCase())) return \"your team\";\n    return \"\";\n  });\n}\n\nreturn recipients.map((recipient) => {\n  const firstName = String(recipient.name || \"\").trim().split(/\\s+/)[0] || \"\";\n  const vars = {\n    ...recipient,\n    firstName,\n    title: recipient.role || \"\",\n    institute: recipient.company || \"\"\n  };\n\n  return {\n    json: {\n      email: recipient.email,\n      subject: render(campaign.subject, vars),\n      body: render(campaign.body, vars),\n      sender,\n      source: payload.source,\n      meta: payload.meta\n    }\n  };\n});"
+      },
+      "id": "6b5c4d3e-8f2a-4b1c-9d0e-3f4a5b6c7d80",
+      "name": "Render each recipient",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b60",
+      "name": "Send a message",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ],
+      "webhookId": "0b8a5f1a-6fe1-4b2a-a692-e1134620c37d"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Mailsy Webhook": {
+      "main": [
+        [
+          {
+            "node": "Render each recipient",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render each recipient": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "4a3b2c1d-0e9f-4a8b-9c7d-6e5f4a3b2c10",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
