@@ -20,9 +20,13 @@ import type { UserSpreadsheet } from "@/lib/google-sheets";
 
 type GoogleSheetPickerProps = {
   onImportCsv: (csv: string, label: string) => void;
+  serviceAccountEmail?: string | null;
 };
 
-export function GoogleSheetPicker({ onImportCsv }: GoogleSheetPickerProps) {
+export function GoogleSheetPicker({
+  onImportCsv,
+  serviceAccountEmail,
+}: GoogleSheetPickerProps) {
   const { status } = useAuthStatus();
   const [sheets, setSheets] = useState<UserSpreadsheet[]>([]);
   const [loadingList, setLoadingList] = useState(false);
@@ -186,7 +190,7 @@ export function GoogleSheetPicker({ onImportCsv }: GoogleSheetPickerProps) {
       const data = (await response.json()) as {
         csv?: string;
         error?: string;
-        via?: "public" | "google";
+        via?: "public" | "google" | "service-account";
         title?: string;
       };
       if (!response.ok || !data.csv) {
@@ -194,7 +198,7 @@ export function GoogleSheetPicker({ onImportCsv }: GoogleSheetPickerProps) {
       }
       onImportCsv(
         data.csv,
-        data.via === "google" && data.title
+        data.via !== "public" && data.title
           ? `Google Sheet · ${data.title}`
           : "Google Sheet",
       );
@@ -209,8 +213,8 @@ export function GoogleSheetPicker({ onImportCsv }: GoogleSheetPickerProps) {
 
   return (
     <div className="space-y-3">
-      {/* Primary: Google OAuth connector */}
-      <GoogleConnect />
+      {/* Primary: service account (works for live users) or Google OAuth */}
+      <GoogleConnect serviceAccountEmail={serviceAccountEmail} />
 
       {/* Primary when connected: Multi-select list of user's Google Sheets */}
       {canFetchSheets ? (
@@ -378,12 +382,24 @@ export function GoogleSheetPicker({ onImportCsv }: GoogleSheetPickerProps) {
             <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-[#e8e0d1] bg-[#fffdf8] px-3 py-2">
               <Info className="mt-0.5 size-3.5 shrink-0 text-[#8b8375]" />
               <p className="text-[0.64rem] leading-relaxed text-[#81796b]">
-                Public sheets work as-is. For a private sheet, connect Google
-                above or share it as{" "}
-                <span className="font-bold text-[#4f4a40]">
-                  Anyone with the link → Viewer
-                </span>
-                .
+                Public sheets work as-is. For a private sheet,{" "}
+                {serviceAccountEmail ? (
+                  <>
+                    share it with{" "}
+                    <span className="font-bold text-[#4f4a40]">
+                      {serviceAccountEmail}
+                    </span>{" "}
+                    as Viewer, or connect Google above.
+                  </>
+                ) : (
+                  <>
+                    connect Google above or share it as{" "}
+                    <span className="font-bold text-[#4f4a40]">
+                      Anyone with the link → Viewer
+                    </span>
+                    .
+                  </>
+                )}
               </p>
             </div>
           </div>

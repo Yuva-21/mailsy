@@ -154,6 +154,9 @@ export function ComposeStudio() {
     resetsAt: "",
   });
   const [demoMode, setDemoMode] = useState(true);
+  const [serviceAccountEmail, setServiceAccountEmail] = useState<string | null>(
+    null,
+  );
   const [result, setResult] = useState<SendResult | null>(null);
   const [resultOpen, setResultOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
@@ -193,9 +196,16 @@ export function ComposeStudio() {
       "compose-config",
       fetch("/api/config", { cache: "no-store" })
         .then((response) => (response.ok ? response.json() : null))
-        .then((data: { demoMode?: boolean } | null) => {
-          if (!cancelled && data) setDemoMode(Boolean(data.demoMode));
-        })
+        .then(
+          (data: {
+            demoMode?: boolean;
+            sheetServiceAccount?: string | null;
+          } | null) => {
+            if (cancelled || !data) return;
+            setDemoMode(Boolean(data.demoMode));
+            setServiceAccountEmail(data.sheetServiceAccount ?? null);
+          },
+        )
         .catch(() => {}),
     );
 
@@ -703,6 +713,7 @@ export function ComposeStudio() {
 
                   {source === "google-sheet" ? (
                     <GoogleSheetPicker
+                      serviceAccountEmail={serviceAccountEmail}
                       onImportCsv={(csv, label) => {
                         parseCsv(csv, label, "google-sheet");
                         setErrors((current) => ({

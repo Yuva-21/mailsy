@@ -3,16 +3,14 @@ import {
   getGoogleAccessToken,
   GoogleTokenExpiredError,
 } from "@/lib/auth";
+import { GoogleSheetError } from "@/lib/google-sheet-error";
+import {
+  getServiceAccountEmail,
+  getServiceAccountToken,
+  isServiceAccountConfigured,
+} from "@/lib/google-service-account";
 
 const SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets";
-const DRIVE_FILES_API = "https://www.googleapis.com/drive/v3/files";
-
-export type UserSpreadsheet = {
-  id: string;
-  name: string;
-  modifiedTime?: string;
-  webViewLink?: string;
-};
 
 type SpreadsheetMetadata = {
   sheets?: Array<{
@@ -28,31 +26,11 @@ type ValueRange = {
   values?: string[][];
 };
 
-export class GoogleSheetError extends Error {
-  readonly status: number;
-
-  constructor(message: string, status = 400) {
-    super(message);
-    this.name = "GoogleSheetError";
-    this.status = status;
-  }
-}
-
-async function readToken(): Promise<string | null> {
-  try {
-    return await getGoogleAccessToken();
-  } catch (error) {
-    if (error instanceof GoogleTokenExpiredError) {
-      throw new GoogleSheetError(error.message, 401);
-    }
-    throw new GoogleSheetError(
-      "Google access expired. Reconnect your Google account and try again.",
-      401,
-    );
-  }
-}
-
-async function sheetsGet<T>(path: string, accessToken: string): Promise<T> {
+async function sheetsGet<T>(
+  path: string,
+  accessToken: string,
+  deniedMessage: string,
+): Promise<T> {
   const response = await fetch(`${SHEETS_API}/${path}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -64,16 +42,13 @@ async function sheetsGet<T>(path: string, accessToken: string): Promise<T> {
 
   if (response.status === 401) {
     throw new GoogleSheetError(
-      "Google rejected the saved access token. Reconnect your Google account.",
+      "Google rejected the saved credentials. Reconnect Google or check the service account key.",
       401,
     );
   }
 
   if (response.status === 403) {
-    throw new GoogleSheetError(
-      "Google denied access to this sheet. Make sure the signed-in account can open it, and grant Google Sheets access if you have not already.",
-      403,
-    );
+    throw new GoogleSheetError(deniedMessage, 403);
   }
 
   if (response.status === 404) {
@@ -93,21 +68,16 @@ async function sheetsGet<T>(path: string, accessToken: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-/**
- * Reads a spreadsheet with the signed-in user's Google OAuth token.
- * Returns `null` when nobody is signed in or Google is not linked, so the
- * caller can fall back to the public CSV export.
- */
-export async function readPrivateSheet(
+async function readSheetWithToken(
   spreadsheetId: string,
   gid: string,
-): Promise<{ csv: string; title: string } | null> {
-  const accessToken = await readToken();
-  if (!accessToken) return null;
-
+  accessToken: string,
+  deniedMessage: string,
+): Promise<{ csv: string; title: string }> {
   const metadata = await sheetsGet<SpreadsheetMetadata>(
     `${spreadsheetId}?fields=sheets.properties(sheetId,title)`,
     accessToken,
+    deniedMessage,
   );
 
   const sheets = metadata.sheets ?? [];
@@ -127,6 +97,7 @@ export async function readPrivateSheet(
   const values = await sheetsGet<ValueRange>(
     `${spreadsheetId}/values/${encodeURIComponent(range)}?majorDimension=ROWS`,
     accessToken,
+    deniedMessage,
   );
 
   const rows = values.values ?? [];
@@ -141,40 +112,121 @@ export async function readPrivateSheet(
 }
 
 /**
- * Lists the signed-in user's Google Spreadsheets via Google Drive API.
+ * Reads a spreadsheet with the signed-in user's Google OAuth token.
+ * Returns `null` when nobody is signed in or Google is not linked.
  */
-export async function listUserSpreadsheets(): Promise<UserSpreadsheet[] | null> {
-  const accessToken = await readToken();
+export async function readPrivateSheet(
+  spreadsheetId: string,
+  gid: string,
+): Promise<{ csv: string; title: string } | null> {
+  let accessToken: string | null;
+
+  try {
+    accessToken = await getGoogleAccessToken();
+  } catch (error) {
+    if (error instanceof GoogleTokenExpiredError) {
+      throw new GoogleSheetError(error.message, 401);
+    }
+    throw error;
+  }
+
+  if (!accessToken) return null;
+
+  return readSheetWithToken(
+    spreadsheetId,
+    gid,
+    accessToken,
+    "Google denied access to this sheet. Make sure the signed-in account can open it.",
+  );
+}
+
+/**
+ * Reads a spreadsheet with the Mailsy service account. No OAuth consent screen
+ * or domain verification is involved; the sheet owner only has to share the
+ * file with the service account email as a Viewer.
+ */
+export async function readSheetWithServiceAccount(
+  spreadsheetId: string,
+  gid: string,
+): Promise<{ csv: string; title: string } | null> {
+  if (!isServiceAccountConfigured()) return null;
+
+  const accessToken = await getServiceAccountToken();
+  const email = getServiceAccountEmail();
+
+  return readSheetWithToken(
+    spreadsheetId,
+    gid,
+    accessToken,
+    `Google denied access to this sheet. Share it with ${email} as Viewer, or make it public.`,
+  );
+}
+
+export type UserSpreadsheet = {
+  id: string;
+  name: string;
+  modifiedTime?: string;
+};
+
+type DriveFileList = {
+  files?: Array<{
+    id?: string;
+    name?: string;
+    modifiedTime?: string;
+  }>;
+};
+
+/**
+ * Lists the signed-in user's Google Sheets through the Drive metadata scope.
+ * Returns `null` when no Google account is connected.
+ */
+export async function listUserSpreadsheets(): Promise<
+  UserSpreadsheet[] | null
+> {
+  let accessToken: string | null;
+
+  try {
+    accessToken = await getGoogleAccessToken();
+  } catch (error) {
+    if (error instanceof GoogleTokenExpiredError) {
+      throw new GoogleSheetError(error.message, 401);
+    }
+    throw error;
+  }
+
   if (!accessToken) return null;
 
   const params = new URLSearchParams({
-    q: "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
+    q: "mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false",
+    fields: "files(id,name,modifiedTime)",
     orderBy: "modifiedTime desc",
-    pageSize: "50",
-    fields: "files(id,name,modifiedTime,webViewLink)",
+    pageSize: "100",
     supportsAllDrives: "true",
     includeItemsFromAllDrives: "true",
   });
 
-  const response = await fetch(`${DRIVE_FILES_API}?${params.toString()}`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: "application/json",
+  const response = await fetch(
+    `https://www.googleapis.com/drive/v3/files?${params.toString()}`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
     },
-    cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
-  });
+  );
 
   if (response.status === 401) {
     throw new GoogleSheetError(
-      "Google rejected the saved access token. Reconnect your Google account.",
+      "Google access expired. Reconnect your Google account and try again.",
       401,
     );
   }
 
   if (response.status === 403) {
     throw new GoogleSheetError(
-      "Google Drive access is not granted or Drive API is not enabled. Reconnect Google Sheets to grant Drive metadata access.",
+      "Google Drive access was denied. Reconnect Google and grant Drive access.",
       403,
     );
   }
@@ -186,9 +238,16 @@ export async function listUserSpreadsheets(): Promise<UserSpreadsheet[] | null> 
     );
   }
 
-  const data = (await response.json()) as {
-    files?: UserSpreadsheet[];
-  };
+  const data = (await response.json()) as DriveFileList;
 
-  return data.files ?? [];
+  return (data.files ?? [])
+    .filter(
+      (file): file is { id: string; name: string; modifiedTime?: string } =>
+        Boolean(file.id && file.name),
+    )
+    .map((file) => ({
+      id: file.id,
+      name: file.name,
+      modifiedTime: file.modifiedTime,
+    }));
 }

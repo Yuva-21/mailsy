@@ -4,7 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   BadgeCheck,
+  Check,
   CircleAlert,
+  Copy,
   Loader2,
   LogOut,
   ShieldCheck,
@@ -15,9 +17,14 @@ import { useAuthStatus } from "@/components/auth/auth-provider";
 import { signInWithGoogle, signOutUser } from "@/lib/auth-client";
 import { GOOGLE_ALL_SHEETS_SCOPES } from "@/lib/auth-constants";
 
-export function GoogleConnect() {
+export function GoogleConnect({
+  serviceAccountEmail,
+}: {
+  serviceAccountEmail?: string | null;
+}) {
   const { status, loading, refresh } = useAuthStatus();
   const [pending, setPending] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const connectSheets = async () => {
     setPending(true);
@@ -45,6 +52,66 @@ export function GoogleConnect() {
       setPending(false);
     }
   };
+
+  const copyEmail = async () => {
+    if (!serviceAccountEmail) return;
+    try {
+      await navigator.clipboard.writeText(serviceAccountEmail);
+      setCopied(true);
+      toast.success("Service account email copied.");
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      toast.error("Could not copy. Select the email manually.");
+    }
+  };
+
+  // The service account path needs no OAuth consent screen, no domain
+  // ownership, and no Google verification. Show it first when configured.
+  if (serviceAccountEmail) {
+    return (
+      <div className="mt-3 rounded-xl border border-[#dfe6c8] bg-[#f6f9e9] p-3">
+        <p className="flex items-center gap-1.5 text-[0.7rem] font-extrabold text-[#3f4a17]">
+          <BadgeCheck className="size-3.5" />
+          Private sheets — no Google sign-in needed
+        </p>
+        <p className="mt-1 text-[0.64rem] leading-relaxed text-[#66703c]">
+          Open your sheet → <span className="font-bold">Share</span> → paste this
+          email → choose <span className="font-bold">Viewer</span>.
+        </p>
+        <div className="mt-2 flex items-center gap-1.5 rounded-lg border border-[#d5dcbd] bg-[#fffdf8] px-2.5 py-1.5">
+          <code className="min-w-0 flex-1 truncate text-[0.64rem] font-bold text-[#2e2b24]">
+            {serviceAccountEmail}
+          </code>
+          <button
+            type="button"
+            onClick={() => void copyEmail()}
+            className="inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-[#d9d0bf] text-[#4f4a40] hover:bg-[#f3eee3]"
+            aria-label="Copy service account email"
+            title="Copy email"
+          >
+            {copied ? (
+              <Check className="size-3.5 text-[#4c5b10]" />
+            ) : (
+              <Copy className="size-3.5" />
+            )}
+          </button>
+        </div>
+        {status.authenticated ? (
+          <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[0.62rem] text-[#66703c]">
+            Also signed in as {status.user?.email}.
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              disabled={pending}
+              className="underline underline-offset-2 hover:text-[#3f4a17] disabled:opacity-60"
+            >
+              Sign out
+            </button>
+          </p>
+        ) : null}
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -94,7 +161,9 @@ export function GoogleConnect() {
               Private Google Sheets
             </p>
             <p className="mt-0.5 text-[0.64rem] leading-relaxed text-[#81796b]">
-              Sign in so Mailsy can read sheets you already have access to.
+              Google sign-in only works for added test users until this app
+              passes Google verification. Public links work for everyone; your
+              admin can enable service-account sharing for private sheets.
             </p>
           </div>
           <GoogleSignInButton

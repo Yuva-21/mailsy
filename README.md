@@ -35,24 +35,57 @@ Open [http://localhost:3000](http://localhost:3000).
 | `N8N_WEBHOOK_SECRET` | Optional | Sent as the `x-mailsy-secret` header so n8n can verify the caller |
 | `AUTH_SECRET` | For accounts | Random secret used by Auth.js to encrypt session JWTs |
 | `AUTH_URL` | Optional / local | Public origin, e.g. `http://localhost:3000` or `https://mailsy.app` |
-| `AUTH_GOOGLE_ID` | For accounts | Google OAuth web client ID |
-| `AUTH_GOOGLE_SECRET` | For accounts | Google OAuth web client secret |
+| `AUTH_GOOGLE_ID` | Optional | Google OAuth web client ID (test users only until verified) |
+| `AUTH_GOOGLE_SECRET` | Optional | Google OAuth web client secret |
+| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | For live private sheets | Service account `client_email` from its JSON key |
+| `GOOGLE_PRIVATE_KEY` | For live private sheets | Service account `private_key` (PEM, `\n` escapes are fine) |
+| `GOOGLE_PRIVATE_KEY_BASE64` | Optional | Base64 of the PEM key, for single-line env dashboards |
 
 Without `N8N_WEBHOOK_URL`, Mailsy runs in **demo mode**: the payload is validated and the quota is counted, but no email is sent. This is intentional so the app can be reviewed without a live inbox.
 
-Without the account variables, Google sign-in and private-sheet import stay disabled. Public sheet links, CSV, and Excel uploads still work.
+Without the account variables, Google sign-in and private-sheet import through OAuth stay disabled. Public sheet links, CSV, and Excel uploads still work.
 
-## Accounts and private Google Sheets
+## Private Google Sheets for real users (service account)
 
-Mailsy uses [Auth.js](https://authjs.dev/) (`next-auth@beta`) with encrypted JWT sessions and Google as the only provider.
+Google treats `spreadsheets.readonly` as a **sensitive** scope. While an OAuth
+app is in **Testing**, only manually added test users can sign in, and public
+launch needs Google verification. For a college project without a custom
+domain, skip that entirely and use a **service account**:
+
+1. Google Cloud Console → **IAM & Admin → Service Accounts → Create**.
+2. Open the account → **Keys → Add key → Create new key → JSON**.
+3. From the JSON file, copy `client_email` and `private_key`.
+4. Enable the [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com).
+5. Set the variables in `.env.local` or Vercel:
+
+```env
+GOOGLE_SERVICE_ACCOUNT_EMAIL=mailsy-reader@your-project.iam.gserviceaccount.com
+GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n…\n-----END PRIVATE KEY-----\n"
+# Or, if your dashboard mangles newlines:
+# GOOGLE_PRIVATE_KEY_BASE64=<base64 of the PEM file>
+```
+
+6. Each user shares their spreadsheet with the service account email as
+   **Viewer**. The sheet ID/tab ID still comes from the pasted link, so every
+   user can import a different file.
+
+No consent screen, test-user list, domain purchase, or Google review is
+involved. The service account is tried after the public CSV export and before
+the OAuth fallback, so public sheets keep working with no setup at all.
+
+### Optional: Google OAuth (test users only)
+
+Mailsy also supports [Auth.js](https://authjs.dev/) (`next-auth@beta`) with
+encrypted JWT sessions and Google as the only provider.
 
 - `/login` starts the Google OAuth flow.
-- The requested scopes are `openid`, `email`, `profile`, and `https://www.googleapis.com/auth/spreadsheets.readonly`.
-- `/api/sheet` tries the public CSV export first. If the sheet is private and a Google account is connected, it reads the sheet with the user's OAuth token instead.
+- The requested scopes are `openid`, `email`, `profile`, `spreadsheets.readonly`, and `drive.metadata.readonly`.
+- `/api/sheet` tries the public CSV export first. If the sheet is private it
+  tries the service account, then the signed-in user's OAuth token.
 - Sheet IDs and tab IDs are **per-request data**; they are never stored in environment variables.
 - OAuth tokens live in the encrypted Auth.js JWT cookie and are refreshed automatically on the server when expired.
 
-### Google Cloud setup
+### Google Cloud setup (only if you use OAuth)
 
 1. Create or select a project in the [Google Cloud Console](https://console.cloud.google.com/).
 2. Enable the [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com).

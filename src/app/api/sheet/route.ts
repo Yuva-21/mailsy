@@ -1,7 +1,9 @@
+import { GoogleSheetError } from "@/lib/google-sheet-error";
 import {
-  GoogleSheetError,
   readPrivateSheet,
+  readSheetWithServiceAccount,
 } from "@/lib/google-sheets";
+import { getServiceAccountEmail } from "@/lib/google-service-account";
 
 function extractSheet(url: URL) {
   const published = url.pathname.match(/\/spreadsheets\/d\/e\/([^/]+)/);
@@ -63,8 +65,59 @@ async function fetchPublicCsv(exportUrl: string): Promise<PublicCsvResult> {
   return { ok: true, csv };
 }
 
-const privateSheetMessage =
-  "This sheet is private. Sign in with Google to import it, or set sharing to “Anyone with the link → Viewer”.";
+function privateSheetMessage() {
+  const serviceEmail = getServiceAccountEmail();
+
+  if (serviceEmail) {
+    return `This sheet is private. Share it with ${serviceEmail} as Viewer, or set sharing to “Anyone with the link → Viewer”.`;
+  }
+
+  return "This sheet is private. Sign in with Google to import it, or set sharing to “Anyone with the link → Viewer”.";
+}
+
+type PrivateSheetResult = {
+  sheet: { csv: string; title: string };
+  via: "google" | "service-account";
+};
+
+/**
+ * Tries the signed-in user's Google token first, then the shared service
+ * account. The service account path needs no OAuth consent screen, no domain
+ * ownership, and no Google verification.
+ */
+async function readPrivateWithFallback(
+  spreadsheetId: string,
+  gid: string,
+): Promise<PrivateSheetResult | null> {
+  let oauthError: GoogleSheetError | null = null;
+
+  try {
+    const sheet = await readPrivateSheet(spreadsheetId, gid);
+    if (sheet) return { sheet, via: "google" };
+  } catch (error) {
+    if (error instanceof GoogleSheetError) {
+      oauthError = error;
+    } else {
+      throw error;
+    }
+  }
+
+  const sheet = await readSheetWithServiceAccount(spreadsheetId, gid);
+  if (sheet) return { sheet, via: "service-account" };
+
+  if (oauthError) throw oauthError;
+  return null;
+}
+
+function errorResponse(error: unknown) {
+  if (error instanceof GoogleSheetError) {
+    return Response.json({ error: error.message }, { status: error.status });
+  }
+  return Response.json(
+    { error: "Could not read that Google Sheet." },
+    { status: 502 },
+  );
+}
 
 export async function POST(request: Request) {
   let input: { url?: string; spreadsheetId?: string; gid?: string };
@@ -79,39 +132,34 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
+  // Saved-sheet path: the client already has the spreadsheet and tab IDs.
   if (input.spreadsheetId?.trim()) {
-    try {
-      const privateSheet = await readPrivateSheet(
-        input.spreadsheetId.trim(),
-        input.gid?.trim() ?? "",
-      );
+    const spreadsheetId = input.spreadsheetId.trim();
+    const gid = input.gid?.trim() ?? "";
 
-      if (!privateSheet) {
+    try {
+      const result = await readPrivateWithFallback(spreadsheetId, gid);
+
+      if (!result) {
         return Response.json(
-          { error: "Sign in with Google to import your spreadsheets." },
+          { error: privateSheetMessage() },
           { status: 401 },
         );
       }
 
       return Response.json(
         {
-          csv: privateSheet.csv,
-          sheetId: input.spreadsheetId.trim(),
-          gid: input.gid?.trim() ?? "",
+          csv: result.sheet.csv,
+          sheetId: spreadsheetId,
+          gid,
           published: false,
-          via: "google",
-          title: privateSheet.title,
+          via: result.via,
+          title: result.sheet.title,
         },
         { headers: { "Cache-Control": "no-store" } },
       );
     } catch (error) {
-      if (error instanceof GoogleSheetError) {
-        return Response.json({ error: error.message }, { status: error.status });
-      }
-      return Response.json(
-        { error: "Could not read that Google Sheet." },
-        { status: 502 },
-      );
+      return errorResponse(error);
     }
   }
 
@@ -180,34 +228,31 @@ export async function POST(request: Request) {
       );
     }
 
-    if (publicResult.reason === "private" && !sheet.published) {
+    if (!sheet.published) {
       try {
-        const privateSheet = await readPrivateSheet(sheet.id, sheet.gid);
+        const result = await readPrivateWithFallback(sheet.id, sheet.gid);
 
-        if (privateSheet) {
+        if (result) {
           return Response.json(
             {
-              csv: privateSheet.csv,
+              csv: result.sheet.csv,
               sheetId: sheet.id,
               gid: sheet.gid,
               published: false,
-              via: "google",
-              title: privateSheet.title,
+              via: result.via,
+              title: result.sheet.title,
             },
             { headers: { "Cache-Control": "no-store" } },
           );
         }
       } catch (error) {
-        if (error instanceof GoogleSheetError) {
-          return Response.json(
-            { error: error.message },
-            { status: error.status },
-          );
-        }
-        throw error;
+        return errorResponse(error);
       }
 
-      return Response.json({ error: privateSheetMessage }, { status: 400 });
+      return Response.json(
+        { error: privateSheetMessage() },
+        { status: 400 },
+      );
     }
 
     return Response.json(
@@ -219,7 +264,7 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     if (error instanceof GoogleSheetError) {
-      return Response.json({ error: error.message }, { status: error.status });
+      return errorResponse(error);
     }
 
     const message =
