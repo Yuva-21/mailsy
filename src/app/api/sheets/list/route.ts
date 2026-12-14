@@ -1,4 +1,5 @@
-import { GoogleSheetError, listUserSpreadsheets } from "@/lib/google-sheets";
+import { GoogleSheetError } from "@/lib/google-sheet-error";
+import { listUserSpreadsheets } from "@/lib/google-sheets";
 
 export async function GET() {
   try {

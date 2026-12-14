@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Varela_Round } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Providers } from "@/components/site/providers";
 import { Header } from "@/components/site/header";
@@ -8,11 +8,13 @@ import { PageTransition } from "@/components/site/page-transition";
 import { Preloader } from "@/components/site/preloader";
 import { ScrollEffects } from "@/components/site/scroll-effects";
 
-const varela = Varela_Round({
+const varela = localFont({
+  src: "./fonts/varela-round-latin-400-normal.woff2",
   weight: "400",
-  subsets: ["latin"],
+  style: "normal",
   display: "swap",
   variable: "--font-varela",
+  fallback: ["ui-rounded", "system-ui", "sans-serif"],
 });
 
 export const metadata: Metadata = {
