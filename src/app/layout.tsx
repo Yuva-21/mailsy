@@ -47,7 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Providers>
           <Preloader />
           <Header />
-          <main className="flex-1">
+          <main className="flex-1 pt-[4.75rem]">
             <PageTransition>{children}</PageTransition>
           </main>
           <Footer />

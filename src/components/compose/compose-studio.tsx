@@ -130,7 +130,10 @@ function StepCard({
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p className="mt-1.5 flex items-center gap-1 text-[0.68rem] font-semibold text-[#b8401f]">
+    <p
+      data-field-error="true"
+      className="mt-1.5 flex items-center gap-1 text-[0.68rem] font-semibold text-[#b8401f]"
+    >
       <CircleAlert className="size-3" /> {message}
     </p>
   );
@@ -419,7 +422,19 @@ export function ComposeStudio() {
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
-      toast.error("A couple of things need your attention.");
+      const messages = Object.values(nextErrors).filter(Boolean);
+      toast.error(
+        messages.length === 1
+          ? messages[0]
+          : `Please fix ${messages.length} items: ${messages[0]}`,
+      );
+      requestAnimationFrame(() => {
+        const target =
+          document.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+          document.querySelector<HTMLElement>('[data-field-error="true"]');
+        target?.scrollIntoView({ behavior: "smooth", block: "center" });
+        target?.focus?.({ preventScroll: true });
+      });
       return;
     }
 
@@ -578,6 +593,9 @@ export function ComposeStudio() {
                     <FieldError message={errors.senderEmail} />
                   </div>
                 </div>
+                <p className="mt-2.5 text-[0.66rem] text-[#81796b]">
+                  Used as your display name and <span className="font-semibold text-[#4f4a40]">Reply-To</span> address. The sending Gmail account is controlled by your n8n Gmail credential.
+                </p>
               </StepCard>
 
               <StepCard

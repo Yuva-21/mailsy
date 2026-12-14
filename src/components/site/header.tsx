@@ -40,17 +40,28 @@ export function Header() {
     };
   }, [open]);
 
+  useEffect(() => {
+    const close = () => setOpen(false);
+    const id = setTimeout(close, 0);
+    window.addEventListener("hashchange", close);
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener("hashchange", close);
+    };
+  }, [pathname]);
+
   return (
-    <header data-site-chrome className="sticky top-0 z-40 px-3 pt-3 sm:px-5">
+    <header data-site-chrome className="fixed inset-x-0 top-0 z-50 px-2 pt-2.5 sm:px-5 sm:pt-3">
       <div
-        className={`shell flex h-16 items-center justify-between rounded-full border px-3 pl-4 transition-all duration-300 sm:px-4 sm:pl-5 ${
+        className={`mx-auto flex h-16 w-full max-w-[80rem] items-center justify-between rounded-full border px-3 pl-3.5 transition-all duration-300 sm:px-4 sm:pl-5 ${
           scrolled || open
-            ? "border-[#d9d0bf] bg-[#fbf8f0]/92 shadow-[0_12px_40px_rgba(54,45,29,0.1)] backdrop-blur-xl"
-            : "border-transparent bg-transparent"
+            ? "border-white/70 bg-[#fbf8f0]/72 shadow-[0_14px_40px_rgba(29,27,22,0.12),inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-2xl backdrop-saturate-150"
+            : "border-white/60 bg-[#fffdf8]/48 shadow-[0_8px_28px_rgba(29,27,22,0.06),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-xl backdrop-saturate-150"
         }`}
       >
         <Link
           href="/"
+          onClick={() => setOpen(false)}
           className="flex items-center gap-2.5 rounded-full"
           aria-label="Mailsy home"
         >
@@ -105,6 +116,7 @@ export function Header() {
           </span>
           <Link
             href="/compose"
+            onClick={() => setOpen(false)}
             className="group inline-flex h-10 items-center gap-1.5 rounded-full border border-[#1d1b16] bg-[#1d1b16] px-4 text-[0.84rem] font-bold text-[#fffdf8] shadow-[0_4px_0_rgba(29,27,22,0.16)] transition-transform hover:-translate-y-0.5"
           >
             <SplitHoverLabel text="Start sending" />

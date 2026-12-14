@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Code2, Contact, Mail } from "lucide-react";
+import { ArrowUpRight, Code2, Mail } from "lucide-react";
 import { SplitHoverLabel } from "@/components/site/split-link";
 
 const footerLinks = [
@@ -25,7 +25,7 @@ const footerLinks = [
 
 export function Footer() {
   return (
-    <footer data-site-chrome className="px-3 pb-3 pt-10 sm:px-5 sm:pb-5">
+    <footer data-site-chrome className="px-0 pb-2 pt-6 sm:px-5 sm:pb-5 sm:pt-10">
       <div className="shell relative overflow-hidden rounded-[2.4rem] border border-[#d9d0bf] bg-[#fffdf8] text-[#1d1b16]">
         <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#d9f36b]/40 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-[#ffcf69]/25 blur-3xl" />
@@ -82,26 +82,14 @@ export function Footer() {
         <div className="relative flex flex-col gap-4 border-t border-[#eee6d7] px-6 py-5 text-xs text-[#8b8375] sm:flex-row sm:items-center sm:justify-between sm:px-10">
           <p>© 2026 Mailsy. A minor-version n8n companion.</p>
           <div className="flex items-center gap-2">
-            <span className="rounded-full border border-[#e3dbcc] bg-[#faf6ed] px-2.5 py-1 font-semibold">
-              Light mode only
-            </span>
             <a
-              href="https://github.com"
+              href="https://github.com/yuva-21/mailsy"
               target="_blank"
               rel="noreferrer"
               aria-label="GitHub"
               className="grid size-8 place-items-center rounded-full border border-[#e3dbcc] bg-[#fffdf8] text-[#6f6a5f] transition-colors hover:border-[#1d1b16] hover:text-[#1d1b16]"
             >
               <Code2 className="size-3.5" />
-            </a>
-            <a
-              href="https://linkedin.com"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="LinkedIn"
-              className="grid size-8 place-items-center rounded-full border border-[#e3dbcc] bg-[#fffdf8] text-[#6f6a5f] transition-colors hover:border-[#1d1b16] hover:text-[#1d1b16]"
-            >
-              <Contact className="size-3.5" />
             </a>
           </div>
         </div>

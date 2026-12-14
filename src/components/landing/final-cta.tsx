@@ -5,7 +5,7 @@ import { SplitHoverLabel } from "@/components/site/split-link";
 
 export function FinalCta() {
   return (
-    <section className="px-3 pb-6 sm:px-5">
+    <section className="px-0 pb-4 sm:px-5 sm:pb-6">
       <div
         data-reveal
         className="shell relative overflow-hidden rounded-[2.5rem] border border-[#1d1b16] bg-[#ff5c35] px-6 py-12 text-[#fffdf8] sm:px-10 sm:py-16"

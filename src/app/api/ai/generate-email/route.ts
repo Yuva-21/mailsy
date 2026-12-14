@@ -59,10 +59,10 @@ export async function POST(request: Request) {
 
   const languageInstruction =
     language === "hindi"
-      ? "Write both the subject and email body in natural Hindi (Devanagari script)."
+      ? "Write both the subject and email body in natural Hindi (Romanized/Hinglish unless the user explicitly asks for Devanagari)."
       : language === "english"
         ? "Write both the subject and email body in natural English."
-        : "Detect the user's prompt language (English or Hindi/Hinglish) and write the email in that language (use Devanagari for Hindi prompts, English for English prompts).";
+        : "Detect the user's prompt language (English or Hindi/Hinglish) and write the email in that same language and script.";
 
   const toneInstruction =
     tone === "professional"
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     'Respond strictly with a JSON object containing two string keys: "subject" and "body".',
   ].join(" ");
 
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
   try {
     const response = await fetch(

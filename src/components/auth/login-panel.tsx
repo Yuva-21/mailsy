@@ -484,7 +484,7 @@ AUTH_GOOGLE_SECRET=`}
                   }
                 >
                   <option value="english">English</option>
-                  <option value="hindi">Hindi (हिंदी)</option>
+                  <option value="hindi">Hindi</option>
                 </select>
               </div>
             </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 import gsap from "gsap";
@@ -9,16 +9,18 @@ import { SplitText } from "gsap/SplitText";
 
 export function ScrollEffects() {
   const pathname = usePathname();
+  const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const lenis = new Lenis({
-      lerp: 0.1,
+      lerp: 0.12,
       wheelMultiplier: 1,
-      touchMultiplier: 1.1,
       smoothWheel: true,
+      syncTouch: false,
     });
+    lenisRef.current = lenis;
 
     lenis.on("scroll", ScrollTrigger.update);
 
@@ -29,14 +31,38 @@ export function ScrollEffects() {
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            lenis.resize();
+            ScrollTrigger.refresh();
+          })
+        : null;
+    resizeObserver?.observe(document.body);
+
+    const onSync = () => {
+      lenis.resize();
+      lenis.scrollTo(window.scrollY, { immediate: true, force: true });
+      ScrollTrigger.refresh();
+    };
+    window.addEventListener("mailsy:lenis-sync", onSync);
+
     return () => {
+      window.removeEventListener("mailsy:lenis-sync", onSync);
+      resizeObserver?.disconnect();
       gsap.ticker.remove(tick);
       lenis.destroy();
+      lenisRef.current = null;
     };
   }, []);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const syncTimer = setTimeout(() => {
+      lenisRef.current?.start();
+      lenisRef.current?.resize();
+    }, 500);
 
     gsap.registerPlugin(ScrollTrigger, SplitText);
     let context: gsap.Context | undefined;
@@ -99,35 +125,55 @@ export function ScrollEffects() {
           splits.push(split);
         });
 
+        lenisRef.current?.resize();
         ScrollTrigger.refresh();
       });
     };
 
-    // Wait until the page subtree has hydrated before touching its DOM, then
-    // give the outgoing page transition time to finish.
+    // Wait until the page subtree has hydrated AND any route transition curtain
+    // has finished before running GSAP reveal animations.
     let rafId = 0;
-    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let built = false;
     const startedAt = performance.now();
 
-    const waitForPage = () => {
-      const marked = window as Window & { __mailsyPageReady?: string };
-      if (marked.__mailsyPageReady === pathname) {
-        timeout = setTimeout(build, 480);
+    const tryBuild = () => {
+      if (built) return;
+      const marked = window as Window & {
+        __mailsyPageReady?: string;
+        __mailsyTransitionActive?: boolean;
+      };
+      if (
+        marked.__mailsyPageReady === pathname &&
+        !marked.__mailsyTransitionActive
+      ) {
+        built = true;
+        build();
         return;
       }
       if (performance.now() - startedAt < 8000) {
-        rafId = requestAnimationFrame(waitForPage);
+        rafId = requestAnimationFrame(tryBuild);
       }
     };
 
-    rafId = requestAnimationFrame(waitForPage);
+    const onTransitionComplete = () => {
+      rafId = requestAnimationFrame(tryBuild);
+    };
+    window.addEventListener("mailsy:transition-complete", onTransitionComplete);
+    rafId = requestAnimationFrame(tryBuild);
 
-    const onResize = () => ScrollTrigger.refresh();
+    const onResize = () => {
+      lenisRef.current?.resize();
+      ScrollTrigger.refresh();
+    };
     window.addEventListener("resize", onResize);
 
     return () => {
+      clearTimeout(syncTimer);
       cancelAnimationFrame(rafId);
-      if (timeout) clearTimeout(timeout);
+      window.removeEventListener(
+        "mailsy:transition-complete",
+        onTransitionComplete,
+      );
       window.removeEventListener("resize", onResize);
       splits.forEach((split) => split.revert());
       context?.revert();
